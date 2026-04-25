@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini GD Clone</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #222; font-family: sans-serif; }
+        canvas { display: block; background: #0072ff; margin: 0 auto; border-bottom: 5px solid #fff; }
+        .ui { position: absolute; top: 20px; left: 20px; color: white; pointer-events: none; }
+        #instructions { position: absolute; bottom: 20px; width: 100%; text-align: center; color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="ui">Score: <span id="score">0</span></div>
+    <div id="instructions">Click or Press Space to Jump</div>
+    
+    <audio id="bgMusic" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+    </audio>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const music = document.getElementById('bgMusic');
+
+        canvas.width = 800;
+        canvas.height = 400;
+
+        // Game Constants
+        const GRAVITY = 0.6;
+        const JUMP_FORCE = -10;
+        const GROUND_Y = canvas.height - 50;
+
+        let score = 0;
+        let gameActive = true;
+
+        // Player Object
+        const player = {
+            x: 100,
+            y: GROUND_Y - 40,
+            width: 40,
+            height: 40,
+            dy: 0,
+            jump() {
+                if (this.y === GROUND_Y - this.height) {
+                    this.dy = JUMP_FORCE;
+                    if(music.paused) music.play(); // Start music on first jump
+                }
+            },
+            update() {
+                this.dy += GRAVITY;
+                this.y += this.dy;
+
+                if (this.y + this.height > GROUND_Y) {
+                    this.y = GROUND_Y - this.height;
+                    this.dy = 0;
+                }
+            },
+            draw() {
+                ctx.fillStyle = '#00ff00';
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+                ctx.strokeStyle = '#fff';
+                ctx.strokeRect(this.x, this.y, this.width, this.height);
+            }
+        };
+
+        // Obstacle (Spike) Logic
+        const obstacles = [];
+        function spawnObstacle() {
+            obstacles.push({
+                x: canvas.width,
+                y: GROUND_Y - 40,
+                width: 30,
+                height: 40
+            });
+        }
+
+        function updateObstacles() {
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                obstacles[i].x -= 6; // Speed
+
+                // Collision Detection
+                if (
+                    player.x < obstacles[i].x + obstacles[i].width &&
+                    player.x + player.width > obstacles[i].x &&
+                    player.y < obstacles[i].y + obstacles[i].height &&
+                    player.y + player.height > obstacles[i].y
+                ) {
+                    resetGame();
+                }
+
+                // Remove off-screen spikes
+                if (obstacles[i].x + obstacles[i].width < 0) {
+                    obstacles.splice(i, 1);
+                    score++;
+                    scoreEl.innerText = score;
+                }
+            }
+        }
+
+        function drawObstacles() {
+            ctx.fillStyle = '#ff4444';
+            obstacles.forEach(obs => {
+                ctx.beginPath();
+                ctx.moveTo(obs.x, obs.y + obs.height);
+                ctx.lineTo(obs.x + obs.width / 2, obs.y);
+                ctx.lineTo(obs.x + obs.width, obs.y + obs.height);
+                ctx.fill();
+            });
+        }
+
+        function resetGame() {
+            score = 0;
+            scoreEl.innerText = score;
+            obstacles.length = 0;
+            player.y = GROUND_Y - 40;
+            music.currentTime = 0;
+        }
+
+        // Input Listeners
+        window.addEventListener('keydown', (e) => { if (e.code === 'Space') player.jump(); });
+        canvas.addEventListener('mousedown', () => player.jump());
+
+        // Game Loop
+        let frameCount = 0;
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Background
+            ctx.fillStyle = '#333';
+            ctx.fillRect(0, GROUND_Y, canvas.width, 50);
+
+            player.update();
+            player.draw();
+
+            if (frameCount % 100 === 0) spawnObstacle();
+            updateObstacles();
+            drawObstacles();
+
+            frameCount++;
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
